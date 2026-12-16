@@ -1,0 +1,50 @@
+name: telegram-watch
+
+on:
+  schedule:
+    # Every 10 minutes, Sun-Fri, 04:00-20:59 UTC
+    # = 06:00-22:59 Israel in winter, 07:00-23:59 in summer.
+    - cron: "*/10 4-20 * * 0-5"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (show what would be sent, fire nothing)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram-watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check channels and fire the scheduled task
+        env:
+          ROUTINE_FIRE_URL: ${{ secrets.ROUTINE_FIRE_URL }}
+          ROUTINE_FIRE_TOKEN: ${{ secrets.ROUTINE_FIRE_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+        run: python watch.py
+
+      - name: Save last-seen post ids
+        if: always()
+        run: |
+          if [ -n "$(git status --porcelain state/)" ]; then
+            git config user.name "telegram-watch"
+            git config user.email "telegram-watch@users.noreply.github.com"
+            git add state/
+            git commit -m "telegram-watch: update last seen posts"
+            git pull --rebase
+            git push
+          fi
