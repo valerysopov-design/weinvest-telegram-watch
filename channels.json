@@ -13,6 +13,7 @@
     { "username": "coronamisim",    "name": "לשכת יועצי המס - עדכונים והנחיות", "enabled": true },
     { "username": "MOHreport",      "name": "משרד הבריאות",                    "enabled": true, "keywords": "economy" },
     { "username": "hadshothadover", "name": "משרד הביטחון",                    "enabled": true, "keywords": "economy" },
-    { "username": "pibaIsrael",     "name": "רשות האוכלוסין וההגירה",          "enabled": true, "keywords": "economy" }
+    { "username": "pibaIsrael",     "name": "רשות האוכלוסין וההגירה",          "enabled": true, "keywords": "economy" },
+      { "username": "IsraelInnovationAuthority", "name": "רשות החדשנות", "enabled": true }
   ]
 }
