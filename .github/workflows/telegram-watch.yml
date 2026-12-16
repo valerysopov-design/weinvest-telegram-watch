@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "Dry run (show what would be sent, fire nothing)"
+        description: "Dry run (show the queue, save nothing)"
         type: boolean
         default: false
 
@@ -30,21 +30,19 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Check channels and fire the scheduled task
+      - name: Check channels and queue new posts
         env:
-          ROUTINE_FIRE_URL: ${{ secrets.ROUTINE_FIRE_URL }}
-          ROUTINE_FIRE_TOKEN: ${{ secrets.ROUTINE_FIRE_TOKEN }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
         run: python watch.py
 
-      - name: Save last-seen post ids
+      - name: Save last-seen ids and queue
         if: always()
         run: |
-          if [ -n "$(git status --porcelain state/)" ]; then
+          if [ -n "$(git status --porcelain state/ queue/)" ]; then
             git config user.name "telegram-watch"
             git config user.email "telegram-watch@users.noreply.github.com"
-            git add state/
-            git commit -m "telegram-watch: update last seen posts"
+            git add state/ queue/
+            git commit -m "telegram-watch: update queue"
             git pull --rebase
             git push
           fi
