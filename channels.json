@@ -1,0 +1,18 @@
+{
+  "_comment": "Public Telegram channels to watch. keywords: optional - when set, only posts containing at least one keyword are sent (for channels that are mostly not about the economy). enabled: false pauses a channel.",
+  "economy_keywords": [
+    "תקציב", "כלכל", "מיליון", "מיליארד", "ש\"ח", "₪", "שקל", "מס ", "מיסוי", "מע\"מ", "גירעון", "צמיחה", "אינפלציה", "מדד",
+    "ריבית", "שכר", "תעסוקה", "אבטלה", "מחיר", "יוקר", "עלות", "הוצאה", "הוצאות", "מכרז", "חוזה", "עסקה", "יצוא", "ייצוא", "יבוא", "ייבוא",
+    "השקע", "קצבה", "קצבאות", "מענק", "פיצוי", "סבסוד", "סובסיד", "נתונים", "סטטיסטי", "סקר", "שוק העבודה", "עובדים זרים", "היתרי עבודה",
+    "דיור", "נדל\"ן", "תיירות", "תיירים", "ביטוח", "פנסי", "חיסכון", "אג\"ח", "בורסה", "חברות", "תעשי", "ייצור"
+  ],
+  "channels": [
+    { "username": "MOF_Israel",     "name": "משרד האוצר",                      "enabled": true },
+    { "username": "btlgovil",       "name": "ביטוח לאומי",                     "enabled": true },
+    { "username": "Labor_Ministry", "name": "משרד העבודה",                     "enabled": true },
+    { "username": "coronamisim",    "name": "לשכת יועצי המס - עדכונים והנחיות", "enabled": true },
+    { "username": "MOHreport",      "name": "משרד הבריאות",                    "enabled": true, "keywords": "economy" },
+    { "username": "hadshothadover", "name": "משרד הביטחון",                    "enabled": true, "keywords": "economy" },
+    { "username": "pibaIsrael",     "name": "רשות האוכלוסין וההגירה",          "enabled": true, "keywords": "economy" }
+  ]
+}
