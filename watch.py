@@ -3,13 +3,11 @@
 
 Reads the public web preview (https://t.me/s/<channel>) of every channel in
 channels.json, finds posts newer than the last one seen (state/last_seen.json)
-and, if there are any, fires the Claude scheduled task ONCE with all new posts
-in the request text. The scheduled task decides which posts are worth an article.
+and adds them to queue/pending.json (kept for 24 hours). The Claude scheduled task
+reads that file every 30 minutes and decides which posts are worth an article.
 
 Env:
-  ROUTINE_FIRE_URL    full fire URL of the scheduled task (.../routines/trig_.../fire)
-  ROUTINE_FIRE_TOKEN  its bearer token (sk-ant-oat01-...)
-  DRY_RUN=1           print what would be sent, do not fire and do not save state
+  DRY_RUN=1           print the queue, do not save anything
 """
 import datetime as dt
 import html
@@ -18,16 +16,17 @@ import os
 import re
 import sys
 import time
-import urllib.error
 import urllib.request
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
 STATE = ROOT / "state" / "last_seen.json"
+QUEUE = ROOT / "queue" / "pending.json"
+QUEUE_KEEP_HOURS = 24
 IL = ZoneInfo("Asia/Jerusalem")
 UA = "Mozilla/5.0 (X11; Linux x86_64) weinvest-telegram-watch"
-MAX_POST_CHARS = 3000          # per post, in the text sent to the task
+MAX_POST_CHARS = 3000          # per post, in the queue
 MAX_POST_AGE_HOURS = 24        # never send posts older than this (e.g. after a long outage)
 DRY_RUN = os.environ.get("DRY_RUN") == "1"
 
@@ -121,69 +120,47 @@ def main():
         print(f"{user}: last={last} newest={newest} new={len(fresh)} sent={kept}")
 
     if new_items:
-        lines = [
-            f"פוסטים חדשים מערוצי טלגרם ממשלתיים/מקצועיים ({now:%d.%m.%Y %H:%M} שעון ישראל).",
-            f"סה\"כ {len(new_items)} פוסטים. לכל פוסט: ערוץ, מזהה (לשדה story_key), זמן, קישור וטקסט.",
-            "",
-        ]
+        queue = json.loads(QUEUE.read_text(encoding="utf-8")) if QUEUE.exists() else []
+        known = {q["key"] for q in queue}
         for ch, p in new_items:
+            key = f"tg-{ch['username']}-{p['id']}"
+            if key in known:
+                continue
             body = p["text"][:MAX_POST_CHARS] + ("…" if len(p["text"]) > MAX_POST_CHARS else "")
-            when = p["time_il"].strftime("%d.%m.%Y %H:%M") if p["time_il"] else "?"
-            lines += [
-                "=====",
-                f"ערוץ: {ch['name']} (@{ch['username']})",
-                f"מזהה: tg-{ch['username']}-{p['id']}",
-                f"זמן: {when}",
-                f"קישור: {p['url']}",
-                "טקסט:",
-                body,
-                "",
-            ]
-        text = "\n".join(lines)[:60000]
-        if DRY_RUN:
-            print("---- DRY RUN, would send: ----\n" + text)
-            return 0
-        if not fire(text):
-            # Do not save state, so the same posts are sent again next run.
-            return 1
+            queue.append({
+                "key": key,
+                "channel": ch["username"],
+                "channel_name": ch["name"],
+                "post_time": p["time_il"].isoformat(timespec="minutes") if p["time_il"] else None,
+                "added_at": now.isoformat(timespec="minutes"),
+                "url": p["url"],
+                "text": body,
+            })
+        changed = True
+        print(f"queued {len(new_items)} post(s)")
+    else:
+        queue = json.loads(QUEUE.read_text(encoding="utf-8")) if QUEUE.exists() else None
 
-    if changed and not DRY_RUN:
+    if queue is not None:
+        # Keep only the last QUEUE_KEEP_HOURS hours.
+        cutoff = now - dt.timedelta(hours=QUEUE_KEEP_HOURS)
+        kept = [q for q in queue if dt.datetime.fromisoformat(q["added_at"]) >= cutoff]
+        if len(kept) != len(queue):
+            changed = True
+        queue = kept
+
+    if DRY_RUN:
+        print("---- DRY RUN, queue would be: ----")
+        print(json.dumps(queue, ensure_ascii=False, indent=2))
+        return 0
+
+    if changed:
         STATE.parent.mkdir(exist_ok=True)
         STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        if queue is not None:
+            QUEUE.parent.mkdir(exist_ok=True)
+            QUEUE.write_text(json.dumps(queue, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return 0
-
-
-def fire(text):
-    url, token = os.environ.get("ROUTINE_FIRE_URL"), os.environ.get("ROUTINE_FIRE_TOKEN")
-    if not url or not token:
-        print("ROUTINE_FIRE_URL / ROUTINE_FIRE_TOKEN missing", file=sys.stderr)
-        return False
-    body = json.dumps({"text": text}).encode()
-    req = urllib.request.Request(url, data=body, method="POST", headers={
-        "Authorization": f"Bearer {token}",
-        "anthropic-version": "2026-10-21",
-        "anthropic-beta": "experimental-cc-routine-2026-04-01",
-        "Content-Type": "application/json",
-    })
-    # No retry on errors after the request may have reached the server: the endpoint
-    # has no idempotency key and a retry could start a second run. Retry only 429/503.
-    for i in range(3):
-        try:
-            with urllib.request.urlopen(req, timeout=60) as r:
-                print("fired:", r.read().decode()[:300])
-                return True
-        except urllib.error.HTTPError as e:
-            msg = e.read().decode()[:300]
-            print(f"fire HTTP {e.code}: {msg}", file=sys.stderr)
-            if e.code in (429, 503) and i < 2:
-                time.sleep(int(e.headers.get("Retry-After", "30")))
-                continue
-            return False
-        except Exception as e:  # noqa: BLE001
-            print(f"fire failed: {e}", file=sys.stderr)
-            return False
-    return False
-
 
 if __name__ == "__main__":
     sys.exit(main())
