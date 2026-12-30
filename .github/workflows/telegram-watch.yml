@@ -1,6 +1,7 @@
 name: telegram-watch
 
 on:
+  repository_dispatch: {types: [telegram-tick]}
   schedule:
     # Every 10 minutes, Sun-Fri, 04:00-20:59 UTC
     # = 06:00-22:59 Israel in winter, 07:00-23:59 in summer.
